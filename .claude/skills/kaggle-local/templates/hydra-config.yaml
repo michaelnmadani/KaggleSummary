@@ -16,8 +16,10 @@ data:
   engine: polars
 
 model:
-  # Options: xgboost, lightgbm, catboost, nn, deberta, ensemble
+  # Options: xgboost, lightgbm, catboost, autogluon, nn, deberta, ensemble
   type: lightgbm
+  torch_compile: true  # 20-50% speedup on PyTorch 2.x
+  use_rapids_cuml: false  # Enable for GPU-accelerated sklearn (KNN, SVR, Ridge, RF)
   params:
     learning_rate: 0.05
     num_leaves: 31

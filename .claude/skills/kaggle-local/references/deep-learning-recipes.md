@@ -13,6 +13,15 @@ Proven architectures and training recipes from 2024-2026 winning solutions.
 | 10K-100K | EfficientNet-B3/B4 | 12-19M | Good balance |
 | >100K | ConvNeXt-Tiny/Small | 28-50M | Modern CNN, ViT-level accuracy |
 | Pre-trained needed | DINOv2 ViT | Various | Best transfer learning |
+| Competition-grade | EVA-02 Large | 304M | Strong ViT with masked image modeling |
+
+**Use `timm` for all pretrained models:**
+```python
+import timm
+model = timm.create_model("eva02_large_patch14_448", pretrained=True, num_classes=n_classes)
+# Or: convnext_tiny, efficientnet_b4, convnextv2_base, etc.
+model = torch.compile(model)  # 20-50% speedup on PyTorch 2.x
+```
 
 **Training Recipe:**
 ```python
@@ -26,7 +35,7 @@ train_transform = A.Compose([
     A.ShiftScaleRotate(shift_limit=0.1, scale_limit=0.15, rotate_limit=30, p=0.5),
     A.RandomBrightnessContrast(brightness_limit=0.2, contrast_limit=0.2, p=0.5),
     A.HueSaturationValue(hue_shift_limit=20, sat_shift_limit=30, val_shift_limit=20, p=0.3),
-    A.CoarseDropout(max_holes=8, max_height=32, max_width=32, p=0.3),
+    A.CoarseDropout(num_holes_range=(4, 8), hole_height_range=(16, 32), hole_width_range=(16, 32), p=0.3),
     A.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     ToTensorV2(),
 ])
@@ -112,7 +121,7 @@ training_args = TrainingArguments(
     weight_decay=0.01,
     fp16=True,
     gradient_checkpointing=True,
-    evaluation_strategy="epoch",
+    eval_strategy="epoch",
     save_strategy="epoch",
     load_best_model_at_end=True,
     metric_for_best_model="eval_loss",
@@ -175,9 +184,43 @@ y_combined = np.concatenate([y_train, y_pseudo])
 model.fit(X_combined, y_combined)
 ```
 
+### QLoRA Fine-tuning for DeBERTa
+
+```python
+from peft import LoraConfig, get_peft_model
+from transformers import AutoModelForSequenceClassification, BitsAndBytesConfig
+
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=True, bnb_4bit_quant_type="nf4",
+    bnb_4bit_compute_dtype=torch.bfloat16
+)
+model = AutoModelForSequenceClassification.from_pretrained(
+    "microsoft/deberta-v3-large", quantization_config=bnb_config
+)
+# DeBERTa uses query_proj/key_proj/value_proj (NOT q_proj/k_proj/v_proj)
+lora_config = LoraConfig(
+    r=16, lora_alpha=32, lora_dropout=0.05,
+    target_modules=["query_proj", "key_proj", "value_proj", "dense"],
+    task_type="SEQ_CLS",
+)
+model = get_peft_model(model, lora_config)
+```
+
 ## Time Series
 
-### Bidirectional LSTM (Winning Architecture)
+### Modern Architectures (2025-2026)
+
+| Architecture | Best For | Notes |
+|---|---|---|
+| Temporal Fusion Transformer | Multi-horizon with covariates | Interpretable attention |
+| PatchTST | Long-horizon univariate/multivariate | Patch-based transformer |
+| BiLSTM (stacked) | General purpose, ensemble component | Still competitive |
+| TimesFM / Chronos | Zero-shot forecasting | Foundation models |
+| GBDT + lag features | Feature-rich tabular time series | Often wins combined |
+
+Use `neuralforecast` or `pytorch-forecasting` for TFT/PatchTST implementations.
+
+### Bidirectional LSTM (Ensemble Component)
 
 ```python
 class BiLSTMModel(nn.Module):

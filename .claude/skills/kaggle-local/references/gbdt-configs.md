@@ -16,7 +16,8 @@ xgb_params = {
     "reg_alpha": 0.1,
     "reg_lambda": 1.0,
     "min_child_weight": 3,
-    "tree_method": "gpu_hist",
+    "tree_method": "hist",
+    "device": "cuda",
     "random_state": 42,
 }
 ```
@@ -35,7 +36,8 @@ xgb_params = {
     "reg_lambda": 1.0,
     "min_child_weight": 3,
     "scale_pos_weight": neg_count / pos_count,  # for imbalanced data
-    "tree_method": "gpu_hist",
+    "tree_method": "hist",
+    "device": "cuda",
     "random_state": 42,
 }
 ```
@@ -53,7 +55,8 @@ xgb_params = {
     "colsample_bytree": 0.8,
     "reg_alpha": 0.1,
     "reg_lambda": 1.0,
-    "tree_method": "gpu_hist",
+    "tree_method": "hist",
+    "device": "cuda",
     "random_state": 42,
 }
 ```
@@ -198,7 +201,7 @@ def cb_objective(trial):
 | Categoricals | Manual encoding | Manual encoding | Native (`cat_features`) |
 | Speed | Medium | Fastest | Slower (better defaults) |
 | Tuning effort | Medium | Medium | Low (good out-of-box) |
-| GPU support | `gpu_hist` | `device=gpu` | `task_type=GPU` |
+| GPU support | `device="cuda"` | `device="gpu"` | `task_type="GPU"` |
 | Best for | Fine control | Large data, speed | Heavy categoricals |
 
 ## Ensemble Pattern

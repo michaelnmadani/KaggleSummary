@@ -33,7 +33,7 @@ bash Miniforge3-$(uname)-$(uname -m).sh -b
 
 ```bash
 # Base environment with system libraries
-conda create -n kaggle python=3.11 cudatoolkit=12.6 cudnn=9.6 -c conda-forge -y
+conda create -n kaggle python=3.11 cuda-toolkit=12.6 cudnn=9.6 -c conda-forge -y
 conda activate kaggle
 
 # Install uv for fast Python package management
@@ -58,6 +58,10 @@ uv pip install optuna mlflow hydra-core omegaconf
 # Inference optimization
 uv pip install onnx onnxruntime-gpu
 
+# AutoML and GPU-accelerated ML
+uv pip install autogluon.tabular tabpfn
+uv pip install --extra-index-url https://pypi.nvidia.com cuml-cu12 cudf-cu12
+
 # Kaggle + utilities
 uv pip install kaggle matplotlib seaborn tqdm rich
 
@@ -79,9 +83,9 @@ COPY configs/ ./configs/
 COPY checkpoints/ ./checkpoints/
 
 # Mirror Kaggle constraints
-# Memory: 13GB RAM, 15GB GPU
-# Runtime: 9 hours max
-# No internet access
+# Memory: ~29GB RAM (GPU notebooks), 16GB GPU VRAM
+# Runtime: 9 hours max (GPU), 12 hours (CPU)
+# No internet access during competition submission
 
 CMD ["python", "src/inference.py"]
 ```
@@ -89,7 +93,7 @@ CMD ["python", "src/inference.py"]
 ```bash
 # Build and test locally
 docker build -t kaggle-submission .
-docker run --gpus all --memory=13g --network none \
+docker run --gpus all --memory=29g --network none \
   -v $(pwd)/data:/data -v $(pwd)/submissions:/submissions \
   kaggle-submission
 ```
@@ -151,7 +155,7 @@ torch.cuda.empty_cache()
 
 | GPU | VRAM | Max Model (FP32) | Max Model (BF16) | Max Model (QLoRA 4-bit) |
 |---|---|---|---|---|
-| T4 | 15 GB | ~350M params | ~700M params | ~7B params |
+| T4 | 16 GB | ~400M params | ~800M params | ~7B params |
 | RTX 3090 | 24 GB | ~600M params | ~1.2B params | ~13B params |
 | RTX 4090 | 24 GB | ~600M params | ~1.2B params | ~13B params |
 | A100 | 40/80 GB | ~2B/4B params | ~4B/8B params | ~33B/65B params |
@@ -219,7 +223,7 @@ def main(cfg: DictConfig):
 
 ```python
 import optuna
-from optuna.integration import MLflowCallback
+from optuna_integration import MLflowCallback  # pip install optuna-integration[mlflow]
 
 mlflow_callback = MLflowCallback(
     tracking_uri="http://localhost:5000",
