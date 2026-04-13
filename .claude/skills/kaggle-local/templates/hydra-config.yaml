@@ -1,0 +1,75 @@
+# Hydra base configuration template for Kaggle competitions
+# Override per-experiment in configs/experiment/*.yaml
+
+seed: 42
+n_folds: 5
+competition: "COMPETITION_NAME"
+
+data:
+  raw_dir: ./data/raw
+  processed_dir: ./data/processed
+  folds_dir: ./data/folds
+  target_col: target
+  # Set based on data size:
+  # <1M rows: pandas
+  # >1M rows: polars
+  engine: polars
+
+model:
+  # Options: xgboost, lightgbm, catboost, nn, deberta, ensemble
+  type: lightgbm
+  params:
+    learning_rate: 0.05
+    num_leaves: 31
+    max_depth: -1
+    n_estimators: 3000
+    feature_fraction: 0.8
+    bagging_fraction: 0.8
+    bagging_freq: 5
+    reg_alpha: 0.1
+    reg_lambda: 0.1
+    min_child_samples: 20
+    device: gpu
+    verbose: -1
+
+training:
+  early_stopping_rounds: 50
+  use_gpu: true
+  mixed_precision: bf16  # bf16, fp16, fp32
+  gradient_accumulation_steps: 1
+  gradient_checkpointing: false
+
+cv:
+  # Options: stratified, group, timeseries, repeated_stratified
+  strategy: stratified
+  n_splits: 5
+  # For group CV:
+  group_col: null
+  # For repeated CV:
+  n_repeats: 1
+
+ensemble:
+  # Options: average, weighted, stacking
+  method: weighted
+  models:
+    - xgboost
+    - lightgbm
+    - catboost
+
+optuna:
+  n_trials: 100
+  direction: minimize  # minimize or maximize
+  pruner: median
+  sampler: tpe
+
+tracking:
+  tool: mlflow  # mlflow or wandb
+  uri: http://localhost:5000
+  experiment_name: ${competition}
+
+submission:
+  output_dir: ./submissions
+  validate: true
+  # For code competitions:
+  kaggle_push: false
+  kernel_dir: ./kaggle-kernel
